@@ -1,0 +1,25 @@
+[project]
+name = "shopassist"
+version = "0.1.0"
+description = "Agentic customer service bot for store exchanges (portfolio learning project)"
+requires-python = ">=3.12"
+dependencies = [
+    "ollama>=0.6",
+    "openai>=1.50",
+    "python-dotenv>=1.0",
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.30",
+    "pydantic>=2.7",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.6"]
+
+[tool.setuptools.packages.find]
+include = ["app*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
