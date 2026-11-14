@@ -181,15 +181,28 @@ def get_variant(conn: sqlite3.Connection, variant_id: str) -> sqlite3.Row | None
     ).fetchone()
 
 
+_SIZE_WORDS = {"small": "s", "medium": "m", "large": "l", "xlarge": "xl"}
+_STOPWORDS = {"size", "in", "the", "a", "an", "for", "of", "color", "colour", "pair", "and"}
+
+
 def search_variants(conn: sqlite3.Connection, query: str) -> list[sqlite3.Row]:
-    like = f"%{query.strip()}%"
-    return conn.execute(
+    """Forgiving keyword search: every word must match the product name, category,
+    ids, color, or size ("large" == "L"). Models phrase queries naturally
+    ("Classic Cotton Tee Large Black"), so the tool adapts to them, not the reverse."""
+    q = query.lower().replace("extra large", "xlarge").replace("-", " ")
+    words = [_SIZE_WORDS.get(w, w) for w in q.split() if w not in _STOPWORDS]
+    rows = conn.execute(
         """SELECT v.*, p.name AS product_name, p.category
-           FROM variants v JOIN products p ON p.id = v.product_id
-           WHERE p.name LIKE ? OR p.category LIKE ? OR p.id LIKE ? OR v.id LIKE ?
-           ORDER BY p.id, v.id""",
-        (like, like, like, like),
+           FROM variants v JOIN products p ON p.id = v.product_id ORDER BY p.id, v.id"""
     ).fetchall()
+
+    def matches(r: sqlite3.Row, w: str) -> bool:
+        if w.isdigit() or w in {"xs", "s", "m", "l", "xl", "xxl"}:   # a size: exact match only
+            return w == r["size"].lower()
+        text = f"{r['product_name']} {r['category']} {r['product_id']} {r['id']} {r['color']}"
+        return w in text.lower()
+
+    return [r for r in rows if all(matches(r, w) for w in words)]
 
 
 def count_item_exchanges(conn: sqlite3.Connection, item_id: str) -> int:
@@ -208,6 +221,23 @@ def count_recent_customer_exchanges(conn: sqlite3.Connection, customer_id: str,
 
 def get_pending_action(conn: sqlite3.Connection, action_id: str) -> sqlite3.Row | None:
     return conn.execute("SELECT * FROM pending_actions WHERE id = ?", (action_id,)).fetchone()
+
+
+# ---------------------------------------------------------------- traces
+
+def add_trace(conn: sqlite3.Connection, session_id: str, turn: int, kind: str,
+              payload: dict) -> None:
+    with conn:
+        conn.execute(
+            "INSERT INTO traces (session_id, turn, kind, payload, created_at) "
+            "VALUES (?, ?, ?, ?, datetime('now'))",
+            (session_id, turn, kind, json.dumps(payload, default=str)),
+        )
+
+
+def get_traces(conn: sqlite3.Connection, session_id: str) -> list[sqlite3.Row]:
+    return conn.execute("SELECT * FROM traces WHERE session_id = ? ORDER BY id",
+                        (session_id,)).fetchall()
 
 
 if __name__ == "__main__":

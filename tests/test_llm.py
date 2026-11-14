@@ -46,7 +46,8 @@ def test_ollama_translates_history_and_parses_tool_calls():
     sent = fake.kwargs["messages"]
     assert sent[1]["tool_calls"][0]["function"]["arguments"] == {"order_id": "O1001"}  # dict
     assert sent[2] == {"role": "tool", "content": '{"status": "ok"}', "tool_name": "get_order"}
-    assert fake.kwargs["think"] is False and fake.kwargs["options"]["temperature"] == 0.0
+    # tools attached => think on, so qwen3's reasoning goes to its own field, not the reply
+    assert fake.kwargs["think"] is True and fake.kwargs["options"]["temperature"] == 0.0
     assert r.finish_reason == "tool_calls"
     assert r.tool_calls[0].name == "get_order" and r.tool_calls[0].arguments == {"order_id": "O1002"}
     assert r.usage.input_tokens == 100 and r.usage.seconds == 1.5
@@ -58,7 +59,14 @@ def test_ollama_passes_schema_as_format():
                                   schema={"type": "object"}, max_tokens=50)
     assert fake.kwargs["format"] == {"type": "object"}
     assert fake.kwargs["options"]["num_predict"] == 50
+    assert fake.kwargs["think"] is False                      # no tools: stay fast
     assert r.text == '{"a": 1}' and r.finish_reason == "stop"
+
+
+def test_ollama_strips_leaked_reasoning():
+    fake = FakeOllama(NS(content="Okay, the user wants... I'll reply.\n</think>\n\nHello!",
+                         tool_calls=None))
+    assert OllamaProvider(fake).chat([{"role": "user", "content": "hi"}], model="m").text == "Hello!"
 
 
 # ---------------------------------------------------------------- Groq

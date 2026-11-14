@@ -278,6 +278,11 @@ class Tool:
         return {"name": self.name, "description": self.description,
                 "input_schema": self.input_schema, "strict": True}
 
+    def to_openai(self) -> dict:
+        """OpenAI function format - what app.llm providers (Ollama, Groq) expect."""
+        return {"type": "function", "function": {
+            "name": self.name, "description": self.description, "parameters": self.input_schema}}
+
 
 TOOLS: dict[str, Tool] = {t.name: t for t in [
     Tool("list_customer_orders",
@@ -323,6 +328,15 @@ TOOLS: dict[str, Tool] = {t.name: t for t in [
 
 def tool_definitions() -> list[dict]:
     return [t.to_api() for t in TOOLS.values()]
+
+
+# Least privilege: the MODEL never gets execute_exchange. When the customer clicks
+# Approve, the harness runs it deterministically (see app.agent.harness.handle_approval).
+AGENT_TOOL_NAMES = tuple(n for n in TOOLS if n != "execute_exchange")
+
+
+def agent_tool_definitions() -> list[dict]:
+    return [TOOLS[n].to_openai() for n in AGENT_TOOL_NAMES]
 
 
 def dispatch(ctx: ToolContext, name: str, args: dict) -> tuple[dict, bool]:

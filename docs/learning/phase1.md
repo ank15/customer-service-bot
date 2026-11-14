@@ -142,3 +142,35 @@ What we learned:
 - **The same cases fail on every model** (c03, c04, c10, c34, c35). When every model disagrees with the gold label, the label itself may be ambiguous. Re-examine the data before tuning the prompt.
 - **"Strict" doesn't always mean constrained decoding.** Groq returned HTTP 400 when gpt-oss-20b produced an off-enum sentiment, so the server validated the output after generating it. Our fallback caught the error, so chat would not crash. That's defence in depth: constrained decoding, then server validation, then Pydantic, then a safe fallback.
 - Weak spot: the models under-detect *positive* and over-call *neutral* for polite-but-happy messages.
+
+## Step 4: The agent loop (hand-built harness)
+
+**Files:** `app/agent/harness.py` (the loop), `app/agent/prompts.py`, `app/agent/cli.py` (terminal chat), `tests/test_harness.py`.
+
+An agent is a while-loop: the **model decides** (which tool, which arguments), **code acts** (runs the tool with guardrails), and the result goes back to the model, until it replies without tool calls. The rest is the *harness*:
+
+| Harness feature | Why |
+|---|---|
+| `max_steps=8` | A confused model can't loop forever or burn tokens |
+| Tool allow-list | The model can't call a tool it wasn't given |
+| `execute_exchange` hidden from the model | Least privilege: CODE runs it when the human clicks Approve |
+| Tool errors returned as data (`is_error`) | The model can recover, e.g. ask for the right order id |
+| LLM errors caught, polite reply returned | The chat never crashes |
+| Approval note sent as a *system* message | Customers can't type system messages, and the DB status is the real gate |
+| Trace row per event, tokens/latency summed | Debugging, cost tracking and evals |
+
+### Bugs found by running live (why we test with real models, not just unit tests)
+1. **Hallucinated promise:** gpt-oss said "click Approve" but never called `propose_exchange`, so there was no button. Fix: a clearer prompt ("ONLY propose_exchange creates the button"). Phase 3 adds an output guardrail that checks claims against the tool trace.
+2. **Too-literal search:** `"Classic Cotton Tee Large Black"` found nothing, and the model retried 3 times. Fix: a forgiving keyword search ("large" == L). Lesson: **design tools for how models actually call them** (the agent-computer interface).
+3. **Leaked reasoning:** with tools attached, qwen3 reasons even with `think=False`, and the reasoning landed in the reply. Fix: `think=True` routes it to a separate field, plus a `</think>` stripper.
+
+### Local vs cloud agent (same 3 scenarios)
+| | gpt-oss-120b (Groq) | qwen3:4b (laptop) |
+|---|---|---|
+| Correct decisions | 3/3 | 3/3 (one ran out of tokens while reasoning) |
+| Time per turn | ~1–20 s (rate-limit waits) | **80–165 s** |
+| Input tokens per turn | 3.5–5.5K | 2.5–6.5K |
+
+Takeaways:
+- A 4B model *can* run multi-step tool use correctly, but it reasons through about 1–2K tokens per turn at about 15 tokens/s on an 8 GB laptop, which is too slow for live chat.
+- Each turn resends the system prompt, 6 tool schemas and the whole history: **context grows every step**. Groq's free tier allows 8K tokens/minute, so that's about one turn per minute. Phase 2 (context engineering) attacks this.

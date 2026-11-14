@@ -122,12 +122,16 @@ class OllamaProvider:
 
     def chat(self, messages, *, model, schema=None, tools=None, max_tokens=1024,
              temperature=0.0, reasoning="off") -> LLMResponse:
+        # Quirk (found live): with tools attached, qwen3 reasons even when think=False,
+        # and the reasoning LEAKS into the reply text. With think=True it goes to a
+        # separate `thinking` field, which we discard. So tools => think on.
+        think = reasoning != "off" or bool(tools)
         r = self.client.chat(
             model=model,
             messages=self._to_ollama(messages),
             tools=tools,
             format=schema,                       # JSON schema -> constrained decoding
-            think=reasoning != "off",            # qwen3 thinking mode is on/off only
+            think=think,                         # qwen3 thinking mode is on/off only
             options={"temperature": temperature, "num_predict": max_tokens},
         )
         calls = [ToolCall(id=f"call_{uuid.uuid4().hex[:8]}", name=c.function.name,
@@ -135,7 +139,12 @@ class OllamaProvider:
                  for c in (r.message.tool_calls or [])]
         usage = Usage(r.prompt_eval_count or 0, r.eval_count or 0, (r.total_duration or 0) / 1e9)
         finish = "tool_calls" if calls else ("length" if r.done_reason == "length" else "stop")
-        return LLMResponse(r.message.content or "", calls, finish, usage)
+        return LLMResponse(strip_reasoning(r.message.content or ""), calls, finish, usage)
+
+
+def strip_reasoning(text: str) -> str:
+    """Defence in depth: drop any leaked chain-of-thought ending in </think>."""
+    return text.rsplit("</think>", 1)[-1].strip() if "</think>" in text else text
 
 
 # ---------------------------------------------------------------- Groq (cloud, OpenAI-compatible)
