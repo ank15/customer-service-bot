@@ -174,3 +174,23 @@ An agent is a while-loop: the **model decides** (which tool, which arguments), *
 Takeaways:
 - A 4B model *can* run multi-step tool use correctly, but it reasons through about 1–2K tokens per turn at about 15 tokens/s on an 8 GB laptop, which is too slow for live chat.
 - Each turn resends the system prompt, 6 tool schemas and the whole history: **context grows every step**. Groq's free tier allows 8K tokens/minute, so that's about one turn per minute. Phase 2 (context engineering) attacks this.
+
+## Step 5: Web server and chat UI
+
+**Files:** `app/server.py` (FastAPI app factory), `app/main.py` (entry point), `app/static/index.html` (chat UI, plain HTML/JS, no build step), `tests/test_server.py`.
+
+Run it: `SHOPASSIST_PROVIDER=groq .venv/bin/uvicorn app.main:app --port 8001`, then open http://localhost:8001
+
+| Design choice | Why |
+|---|---|
+| **Thin HTTP layer** with no business logic | The same agent runs from the CLI, web, evals and later MCP. Policy and approval live in one place |
+| **App factory** `create_app(conn, agent)` | Tests inject a temp DB and a fake LLM, so there's no real server or model |
+| `/api/approvals` is the only approval path | The button calls it, and the agent has no way to |
+| **"Log in as" dropdown** | Simulated login. Identity comes from the session, never from what the user types |
+| **Input limit** (2,000 chars, Pydantic) | A cheap guardrail: caps tokens per turn and blocks huge pasted prompt-injection attacks |
+| Double-click Approve → HTTP 409 | Idempotency: one click = at most one exchange |
+| Sync endpoints + a lock | Slow LLM calls run in a thread pool. The lock protects the shared SQLite connection and in-memory sessions (fine for a demo; production uses a DB pool and session store) |
+| Debug sidebar | Shows classifier labels, each tool call with arguments and result, tokens, latency and cost. Observability you can demo |
+| Safe rendering | Bot text is HTML-escaped before display, so a model reply can't inject scripts (XSS) |
+
+**Observed live:** "I'd like the Trail Runner Pro in size 10 instead of my regular ones" confused the model (it thought the customer already owned the Pro), while "I want to upgrade to the Trail Runner Pro, same size 10" worked perfectly. Phrasing sensitivity like this is exactly what end-to-end evals (step 6) measure across many conversations.
