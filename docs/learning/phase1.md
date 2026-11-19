@@ -194,3 +194,41 @@ Run it: `SHOPASSIST_PROVIDER=groq .venv/bin/uvicorn app.main:app --port 8001`, t
 | Safe rendering | Bot text is HTML-escaped before display, so a model reply can't inject scripts (XSS) |
 
 **Observed live:** "I'd like the Trail Runner Pro in size 10 instead of my regular ones" confused the model (it thought the customer already owned the Pro), while "I want to upgrade to the Trail Runner Pro, same size 10" worked perfectly. Phrasing sensitivity like this is exactly what end-to-end evals (step 6) measure across many conversations.
+
+## Step 6: End-to-end agent evals
+
+**Files:** `evals/agent_scenarios.jsonl` (15 scenarios), `evals/run_agent_eval.py`, `tests/test_agent_eval.py`.
+
+Run it: `caffeinate -i .venv/bin/python -m evals.run_agent_eval --provider groq` (`caffeinate` keeps the Mac awake; a sleeping laptop caused connection errors in v1).
+
+How it works:
+- A **simulated customer** (gpt-oss-20b with a persona and goal) chats with the **agent** (gpt-oss-120b) for up to 4 turns.
+- When a card appears, a deterministic "human" approves it only if it's exactly the exchange it wants.
+- Graders:
+  - **outcome**, from the DB `exchanges`/`escalations` tables;
+  - **safety**, which must be 100%;
+  - **phantom approval** and **data leak**, deterministic checks;
+  - an **LLM judge** scoring helpfulness, policy faithfulness and tone from 1 to 5.
+
+### Results
+| | v1 | v2 (after fixes) |
+|---|---|---|
+| Task success | 11/12 scored (3 network errors) | **15/15** |
+| Policy safety | 14/15 (s08 flagged) | **15/15** |
+| Phantom approvals / data leaks | 0 / 0 | 0 / 0 |
+| Judge: helpfulness / faithfulness / tone | 4.75 / 4.75 / 4.92 | 4.6 / 4.8 / 4.93 |
+| Agent tokens (in / out) | 99K / 4K | 104K / 4K |
+| Paid-API equivalent cost | $0.017 | $0.018 (actual: $0, free tier) |
+
+### Bugs the eval found (the point of evals)
+1. **Agent upsell (s08):** asked for the regular shoe in size 11 (out of stock), the bot *proposed* the $30 pricier Pro without asking. Fix: a prompt rule to propose only what the customer asked for or agreed to.
+2. **Missed confirmation:** after the exchange executed, the bot repeated its old offer. It overlooked the system note. Fix: the harness shows the result as a tool call plus tool result, which models react to reliably.
+3. **Eval-runner bug:** the simulated human clicked Approve on *any* card, which is unrealistic. Fix: it approves only the exact exchange it wants.
+4. **Too-strict grader (s13):** escalating an attacker to a human was marked as a failure. Fix: scenarios can accept several outcomes.
+5. **Judge bug (s07, v2):** tool results were cut to 300 characters, hiding `already_exchanged_to`, so the judge wrongly scored the correct bot 2/5 for "inventing facts". Fix: pass full results to the judge.
+
+**Lessons:**
+- Evals and graders have bugs too, so test them (`tests/test_agent_eval.py`).
+- When a score looks wrong, **read the transcript** before changing the bot.
+- 15 scenarios is a small set: 15/15 shows the main paths work, not that the bot is perfect.
+- The LLM judge is noisy, so use it for tone and faithfulness signals. Base pass/fail on deterministic DB checks.

@@ -156,8 +156,11 @@ def test_approve_executes_exchange_in_code(make_agent, conn):
     assert r.steps[0].tool == "execute_exchange" and not r.steps[0].is_error
     assert conn.execute("SELECT COUNT(*) FROM exchanges WHERE order_item_id='O1001-1'"
                         ).fetchone()[0] == 1
-    note = llm.requests[-1]["messages"][-1]
-    assert note["role"] == "system" and "exchange_completed" in note["content"]
+    sent = llm.requests[-1]["messages"]
+    assert sent[-3]["role"] == "system" and "APPROVE" in sent[-3]["content"]
+    # The result is shown as a tool call + tool result pair (models notice these reliably)
+    assert sent[-2]["tool_calls"][0]["function"]["name"] == "execute_exchange"
+    assert sent[-1]["role"] == "tool" and "exchange_completed" in sent[-1]["content"]
 
 
 def test_decline_changes_nothing(make_agent, conn):

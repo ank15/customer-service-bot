@@ -151,20 +151,28 @@ class Agent:
         self._trace(session, "approval", decision)
 
         steps: list[Step] = []
-        if approve:
-            ctx = self._ctx(session)
-            result, is_error = dispatch(ctx, "execute_exchange", {"pending_action_id": action_id})
-            steps.append(Step("execute_exchange", {"pending_action_id": action_id},
-                              result, is_error))
-            self._trace(session, "tool_call", steps[-1].to_dict())
-            note = (f"The customer pressed APPROVE. The system ran the exchange. "
-                    f"Result: {json.dumps(result)}. Tell the customer the outcome.")
-        else:
-            note = ("The customer pressed DECLINE. Nothing was changed. "
-                    "Acknowledge it and ask if they'd like something else.")
         # A system note, not a user message: customers can't type system messages,
         # so they can't fake an approval. The DB status is the real gate anyway.
-        session.messages.append({"role": "system", "content": f"[store system] {note}"})
+        if approve:
+            session.messages.append({"role": "system", "content": (
+                "[store system] The customer pressed APPROVE on the exchange card.")})
+            args = {"pending_action_id": action_id}
+            result, is_error = dispatch(self._ctx(session), "execute_exchange", args)
+            steps.append(Step("execute_exchange", args, result, is_error))
+            self._trace(session, "tool_call", steps[-1].to_dict())
+            # Show the result as a tool call + tool result pair. Found in evals: models
+            # sometimes overlook a system note but reliably react to a tool result.
+            call_id = f"call_{uuid.uuid4().hex[:8]}"
+            session.messages.append({"role": "assistant", "content": "", "tool_calls": [
+                {"id": call_id, "type": "function",
+                 "function": {"name": "execute_exchange", "arguments": json.dumps(args)}}]})
+            session.messages.append({"role": "tool", "tool_call_id": call_id,
+                                     "name": "execute_exchange",
+                                     "content": json.dumps({"is_error": is_error, **result})})
+        else:
+            session.messages.append({"role": "system", "content": (
+                "[store system] The customer pressed DECLINE. Nothing was changed. "
+                "Acknowledge it and ask if they'd like something else.")})
 
         out = self._loop(session)
         out.steps = steps + out.steps

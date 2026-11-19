@@ -190,6 +190,8 @@ def propose_exchange(ctx: ToolContext, order_item_id: str, new_variant_id: str,
     return {
         "status": "awaiting_customer_approval",
         "pending_action_id": action_id,
+        "order_item_id": item_id,
+        "new_variant_id": facts.new_variant_id,
         "summary": f"Exchange {facts.current_variant_id} -> {facts.new_variant_id} "
                    f"on item {item_id}",
         **_policy_view(result),
