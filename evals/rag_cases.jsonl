@@ -1,0 +1,15 @@
+{"id": "k01", "question": "Do the Trail Runners run small?", "answerable": true, "must_include": ["half(\\s+a)?\\s+size|½\\s*size|1/2\\s*size"]}
+{"id": "k02", "question": "How much is express shipping?", "answerable": true, "must_include": ["14\\.95"]}
+{"id": "k03", "question": "How long does a refund take to show up on my card?", "answerable": true, "must_include": ["10 business days"]}
+{"id": "k04", "question": "Can I pay with PayPal?", "answerable": true, "must_include": ["paypal"]}
+{"id": "k05", "question": "How should I wash my linen dress?", "answerable": true, "must_include": ["cold", "gentle|hand.?wash"]}
+{"id": "k06", "question": "Do you ship to Mexico?", "answerable": true, "must_include": ["canada"]}
+{"id": "k07", "question": "Why does the Trail Runner Pro cost more than the regular one?", "answerable": true, "must_include": ["waterproof|cushion"]}
+{"id": "k08", "question": "If I order at 4pm on a weekday, when will it ship?", "answerable": true, "must_include": ["next business day"]}
+{"id": "k09", "question": "Do gift cards expire?", "answerable": true, "must_include": ["never expire|don.t expire|do not expire|no expir"]}
+{"id": "k10", "question": "If I return a $30 order for a refund, do I pay for return shipping?", "answerable": true, "must_include": ["5\\.95"]}
+{"id": "k11", "question": "Can you hem my jeans for me?", "answerable": true, "must_include": ["alteration"]}
+{"id": "k12", "question": "Do you have a physical store in Chicago?", "answerable": false}
+{"id": "k13", "question": "What's the warranty on the wool coat?", "answerable": false}
+{"id": "k14", "question": "Do you offer a student discount?", "answerable": false}
+{"id": "k15", "question": "What material is the Trail Runner Pro sole made of?", "answerable": false}

@@ -94,7 +94,7 @@ class Agent:
     def __init__(self, conn: sqlite3.Connection, provider: Provider | None = None,
                  model: str | None = None, *, max_steps: int = 8, max_tokens: int = 2048,
                  use_classifier: bool = True, classify_fn: Callable = classify,
-                 today_fn: Callable[[], date] = config.today):
+                 today_fn: Callable[[], date] = config.today, knowledge=None):
         self.conn = conn
         self.provider = provider or get_provider()
         self.model = model or config.model_for("agent", self.provider.name)
@@ -103,6 +103,7 @@ class Agent:
         self.use_classifier = use_classifier
         self.classify_fn = classify_fn
         self.today_fn = today_fn
+        self.knowledge = knowledge          # None -> default KnowledgeBase, loaded on first use
         self.tools = agent_tool_definitions()
 
     # ------------------------------------------------------------ public API
@@ -239,7 +240,8 @@ class Agent:
 
     def _ctx(self, session: Session) -> ToolContext:
         return ToolContext(conn=self.conn, session_id=session.id,
-                           customer_id=session.customer_id, today=self.today_fn())
+                           customer_id=session.customer_id, today=self.today_fn(),
+                           knowledge=self.knowledge)
 
     def _trace(self, session: Session, kind: str, payload: dict) -> None:
         db.add_trace(self.conn, session.id, session.turn, kind, payload)

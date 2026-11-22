@@ -106,3 +106,47 @@ What it shows:
 - 37 questions is small: one question ≈ 3 points of recall, so a 0.03 difference is noise.
 - I wrote the questions after reading the docs, which biases them towards the docs' own wording. Real user logs would be harder.
 - This measures retrieval only. Whether the LLM *uses* the passages correctly is tested in step 5.
+
+## Step 5: The agent uses RAG (`search_knowledge_base`) and the answer eval
+Files: `rag/knowledge.py` (heading chunks + hybrid, the step-4 winner), the `search_knowledge_base` tool in `app/tools.py`, prompt rule 6, `evals/rag_cases.jsonl` and `evals/run_rag_eval.py`.
+
+**How it works:**
+- RAG is just **a tool**. The model decides when to search; the tool returns the top 3 passages, each with a `source` (its heading path) and a note: "answer ONLY from these passages and cite the source".
+- **Agentic RAG vs classic RAG:**
+  - Classic RAG searches on every message and pastes the results into the prompt.
+  - Here the model chooses *whether* and *what* to search. "Exchange order O1001" needs order tools, not documents, so it costs no extra tokens.
+  - The trade-off: the model can forget to search (see k11).
+- The knowledge base is built once per process and loaded on first use. Tests inject a keyword-only KB, so they don't need the embedding model.
+
+**Answer eval:** 15 single questions to the real agent.
+- **11 answerable**, graded with deterministic checks:
+  - `correct`: the key fact is present (regex);
+  - `cited`: the reply names a section it was given.
+- **4 traps** the docs *don't* answer (warranty, a Chicago store, student discount, sole material). The bot must **admit it doesn't know** instead of inventing.
+- **grounded:** an LLM judge checks every factual claim in the reply against the passages and tool results. This is the hallucination (faithfulness) check.
+
+**Results** (Groq gpt-oss-120b agent, gpt-oss-20b judge, about 150 s, about 57K input tokens):
+
+| Metric | Result |
+|---|---|
+| Used the knowledge base | 14/15 |
+| Correct key fact (answerable) | 10/11 |
+| Cited a source (answerable) | 10/11 |
+| Admitted "don't know" on traps | 4/4 |
+| Grounded (judge) | 12/15 |
+
+**The eval needed fixing before its numbers meant anything.** In the first run, 4 of the "failures" were partly grader bugs:
+- The judge counted "I don't have information about X" as an unsupported claim. Fixed with a clearer rule in the judge prompt.
+- The judge saw only the passages, so "I've escalated your request" looked made up. Fixed: the judge now also sees the other tool results.
+- The regex wanted "half a size", but the bot wrote "½ size" with a narrow no-break space (` `). Fixed: use `\s`, and accept "½ size" and "half size".
+
+**Bot fixes from the eval** (prompt rule 6):
+- Search *first*, even when you think you know.
+- When the passages answer only part of the question, say what's missing. Before this, k15 restated "thicker cushioned sole" and dodged the material question; now it says the sources don't specify it.
+
+**Remaining failures, reported honestly:**
+- **k11 "Can you hem my jeans?"**: the bot didn't search. It answered from its own knowledge (correct by luck: the FAQ says no alterations) and escalated without being asked. It happened in all 3 runs. I stopped changing the prompt for this one case, because that would be tuning to the test. Phase 3's output guardrail (claims must match tool results) is the systematic fix.
+- **k07:** a small embellishment ("adds extra material"). The judge flagged it in 2 of 3 runs, so **the judge itself isn't fully consistent**, even at temperature 0.
+- **k13:** judge noise. It flagged an offer of a ticket, which the judge prompt says to ignore. The judge is the smaller free model.
+
+**Cost signal for step 6:** about 3,800 input tokens per *single question*, and most of that is the fixed system prompt plus 8 tool schemas, not the retrieved passages (about 180 tokens). That's what context engineering will shrink.

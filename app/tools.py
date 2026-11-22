@@ -6,6 +6,9 @@ Guardrails enforced HERE, in code, regardless of what the model says:
 3. Approval      - execute_exchange requires a pending action that a HUMAN
                    approved via app.approvals (there is no approve tool).
 4. Re-check      - execute re-runs policy at execution time (stock may have changed).
+
+search_knowledge_base is the RAG tool: it returns store-document passages with their
+source, so the model answers from the documents instead of from memory.
 """
 
 from __future__ import annotations
@@ -34,6 +37,7 @@ class ToolContext:
     customer_id: str          # the authenticated customer for this chat session
     today: date
     policy: PolicyConfig = field(default=POLICY)
+    knowledge: Any = None     # rag.knowledge.KnowledgeBase; None -> the default one
 
 
 def money(cents: int) -> str:
@@ -246,6 +250,25 @@ def execute_exchange(ctx: ToolContext, pending_action_id: str) -> dict:
     }
 
 
+def search_knowledge_base(ctx: ToolContext, query: str) -> dict:
+    """RAG: retrieve the top passages. The model gets the text AND where it came from,
+    so it can cite it, and we can check its answer against what it was given."""
+    if ctx.knowledge is None:
+        from rag.knowledge import get_knowledge_base  # lazy: loads the embedding model
+        ctx.knowledge = get_knowledge_base()
+    hits = ctx.knowledge.search(query, k=3)
+    if not hits:
+        return {"passages": [], "note": "Nothing found. Say you don't know and offer a specialist."}
+    return {
+        "passages": [{"source": h.chunk.section or h.chunk.doc,
+                      # the heading path is already in "source"; don't send it twice
+                      "text": h.chunk.text.removeprefix(h.chunk.section).strip()}
+                     for h in hits],
+        "note": "Answer ONLY from these passages and cite the source. If they don't "
+                "answer the question, say you don't know and offer a specialist.",
+    }
+
+
 ESCALATION_REASONS = ["requires_human_review", "policy_exception_request", "angry_customer",
                       "out_of_scope", "customer_requested_human", "technical_problem"]
 
@@ -317,6 +340,14 @@ TOOLS: dict[str, Tool] = {t.name: t for t in [
          "Complete a proposed exchange. Only works after the customer pressed Approve. "
          "Call it when you are told the customer approved.",
          _schema({"pending_action_id": {"type": "string"}}), execute_exchange),
+    Tool("search_knowledge_base",
+         "Search the store's help documents: exchange and return policy, refunds, shipping, "
+         "size and fit guide, product care, payments and FAQ. Use it for any general question "
+         "about how the store works or how a product fits. Returns passages with their source.",
+         _schema({"query": {"type": "string",
+                            "description": "The customer's question in your own words, "
+                                           "e.g. 'does the Trail Runner run small'"}}),
+         search_knowledge_base),
     Tool("escalate_to_human",
          "Hand the conversation to a human specialist and create a ticket. Use when policy "
          "requires human review, the customer asks for a person or an exception, or the "
