@@ -7,3 +7,5 @@ __pycache__/
 .env
 evals/reports/
 *.egg-info/
+# downloaded models (fastembed)
+.cache/

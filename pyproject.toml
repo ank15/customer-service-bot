@@ -10,13 +10,15 @@ dependencies = [
     "fastapi>=0.115",
     "uvicorn[standard]>=0.30",
     "pydantic>=2.7",
+    "fastembed>=0.5",     # local embeddings via ONNX (no PyTorch, ~250 MB total)
+    "rank-bm25>=0.2",     # keyword search (BM25)
 ]
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "ruff>=0.6", "httpx>=0.27"]   # httpx: FastAPI TestClient
 
 [tool.setuptools.packages.find]
-include = ["app*"]
+include = ["app*", "rag*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
