@@ -11,7 +11,6 @@ dependencies = [
     "uvicorn[standard]>=0.30",
     "pydantic>=2.7",
     "fastembed>=0.5",     # local embeddings via ONNX (no PyTorch, ~250 MB total)
-    "rank-bm25>=0.2",     # keyword search (BM25)
 ]
 
 [project.optional-dependencies]

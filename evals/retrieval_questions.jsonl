@@ -1,0 +1,37 @@
+{"id": "r01", "question": "How many days do I have to exchange something?", "type": "paraphrase", "relevant": [{"doc": "exchange-policy", "phrase": "within 30 days of the delivery date"}]}
+{"id": "r02", "question": "Is day 30 still ok for an exchange?", "type": "keyword", "relevant": [{"doc": "exchange-policy", "phrase": "Day 30 itself still counts"}]}
+{"id": "r03", "question": "Can I swap a t-shirt for a pair of sneakers?", "type": "paraphrase", "relevant": [{"doc": "exchange-policy", "phrase": "same category"}]}
+{"id": "r04", "question": "My package is still on its way, can I exchange it already?", "type": "paraphrase", "relevant": [{"doc": "exchange-policy", "phrase": "in transit can't be exchanged"}]}
+{"id": "r05", "question": "Can I exchange something I bought on clearance?", "type": "keyword", "relevant": [{"doc": "exchange-policy", "phrase": "clearance items"}]}
+{"id": "r06", "question": "What happens if the new item is cheaper?", "type": "paraphrase", "relevant": [{"doc": "exchange-policy", "phrase": "costs less, we refund the difference"}]}
+{"id": "r07", "question": "Do I have to send the old item back before the replacement is sent?", "type": "paraphrase", "relevant": [{"doc": "exchange-policy", "phrase": "ships as soon as the exchange is approved"}]}
+{"id": "r08", "question": "How long do I have to mail back the original item?", "type": "paraphrase", "relevant": [{"doc": "exchange-policy", "phrase": "Send the original item back within 14 days"}]}
+{"id": "r09", "question": "Why is my exchange waiting for a specialist?", "type": "keyword", "relevant": [{"doc": "exchange-policy", "phrase": "over $500"}]}
+{"id": "r10", "question": "I want my money back instead of a replacement", "type": "paraphrase", "relevant": [{"doc": "returns-refunds", "phrase": "return unworn items with their tags"}]}
+{"id": "r11", "question": "How long until the refund shows up on my card?", "type": "paraphrase", "relevant": [{"doc": "returns-refunds", "phrase": "up to 10 business days"}]}
+{"id": "r12", "question": "Do I pay for return shipping when I get a refund?", "type": "keyword", "relevant": [{"doc": "returns-refunds", "phrase": "$5.95 is deducted"}]}
+{"id": "r13", "question": "I received the wrong item", "type": "keyword", "relevant": [{"doc": "returns-refunds", "phrase": "received the wrong item"}]}
+{"id": "r14", "question": "My jacket arrived with a hole in it", "type": "paraphrase", "relevant": [{"doc": "returns-refunds", "phrase": "arrived damaged"}]}
+{"id": "r15", "question": "How much is express delivery?", "type": "keyword", "relevant": [{"doc": "shipping", "phrase": "$14.95"}]}
+{"id": "r16", "question": "If I order at 4pm today, when will it go out?", "type": "paraphrase", "relevant": [{"doc": "shipping", "phrase": "before 2 pm"}]}
+{"id": "r17", "question": "Do you deliver to Canada?", "type": "keyword", "relevant": [{"doc": "shipping", "phrase": "United States and Canada"}]}
+{"id": "r18", "question": "My tracking hasn't moved in a week", "type": "paraphrase", "relevant": [{"doc": "shipping", "phrase": "hasn't updated for 5 business days"}]}
+{"id": "r19", "question": "I paid for express, will my replacement also come express?", "type": "keyword", "relevant": [{"doc": "shipping", "phrase": "standard shipping at no cost"}]}
+{"id": "r20", "question": "Is shipping free?", "type": "keyword", "relevant": [{"doc": "shipping", "phrase": "free on orders over $50"}]}
+{"id": "r21", "question": "Do the trail runners run small?", "type": "keyword", "relevant": [{"doc": "size-guide", "phrase": "half a size small"}]}
+{"id": "r22", "question": "Will the cotton tee shrink in the wash?", "type": "keyword", "relevant": [{"doc": "size-guide", "phrase": "shrink by about 3%"}, {"doc": "product-care", "phrase": "Hot water and high heat cause shrinking"}]}
+{"id": "r23", "question": "Why is the Pro more expensive?", "type": "keyword", "relevant": [{"doc": "size-guide", "phrase": "costs $30 more"}]}
+{"id": "r24", "question": "Which tee size fits a 40 inch chest?", "type": "keyword", "relevant": [{"doc": "size-guide", "phrase": "39–41"}]}
+{"id": "r25", "question": "I'm between two sizes for the linen dress", "type": "keyword", "relevant": [{"doc": "size-guide", "phrase": "relaxed, flowing fit"}]}
+{"id": "r26", "question": "Can I swap my Trail Runner for the Pro because it feels tight?", "type": "keyword", "relevant": [{"doc": "faq", "phrase": "regular Trail Runner for the Trail Runner Pro"}, {"doc": "size-guide", "phrase": "wider toe box"}]}
+{"id": "r27", "question": "How do I wash my linen dress?", "type": "keyword", "relevant": [{"doc": "product-care", "phrase": "gentle cycle"}]}
+{"id": "r28", "question": "How should I store my wool coat over the summer?", "type": "keyword", "relevant": [{"doc": "product-care", "phrase": "cedar blocks"}]}
+{"id": "r29", "question": "Can I throw my sneakers in the washing machine?", "type": "paraphrase", "relevant": [{"doc": "product-care", "phrase": "Don't put shoes in the washing machine"}]}
+{"id": "r30", "question": "Will my new jeans bleed color onto other clothes?", "type": "paraphrase", "relevant": [{"doc": "product-care", "phrase": "dye transfer"}]}
+{"id": "r31", "question": "Can I pay with Apple Pay?", "type": "keyword", "relevant": [{"doc": "faq", "phrase": "Apple Pay"}]}
+{"id": "r32", "question": "When does the money come off my card?", "type": "paraphrase", "relevant": [{"doc": "faq", "phrase": "charged when the order ships"}]}
+{"id": "r33", "question": "I ordered by mistake, can I cancel?", "type": "keyword", "relevant": [{"doc": "faq", "phrase": "within 1 hour of placing it"}]}
+{"id": "r34", "question": "Do gift cards expire?", "type": "keyword", "relevant": [{"doc": "faq", "phrase": "never expire"}]}
+{"id": "r35", "question": "The size I want is sold out, will it come back?", "type": "keyword", "relevant": [{"doc": "faq", "phrase": "4–6 weeks"}]}
+{"id": "r36", "question": "Can you shorten the sleeves for me?", "type": "paraphrase", "relevant": [{"doc": "faq", "phrase": "don't offer alterations"}]}
+{"id": "r37", "question": "The replacement doesn't fit either, can I swap it again?", "type": "paraphrase", "relevant": [{"doc": "faq", "phrase": "Each item can only be exchanged once"}]}
