@@ -11,6 +11,7 @@ dependencies = [
     "uvicorn[standard]>=0.30",
     "pydantic>=2.7",
     "fastembed>=0.5",     # local embeddings via ONNX (no PyTorch, ~250 MB total)
+    "mcp>=2.3,<3",        # Model Context Protocol server (app/mcp_server.py)
 ]
 
 [project.optional-dependencies]

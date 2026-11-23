@@ -17,6 +17,7 @@ safe and observable in production:
 - graceful degradation when the LLM is down,
 - token and latency accounting, plus a trace row for every event,
 - the human-approval step, run by code instead of the model,
+- an input guardrail (blocks obvious prompt injection, masks PII in logs),
 - context engineering: compact tool results, and old knowledge-base passages are
   cleared from history once answered (they'd otherwise be resent on every call).
 
@@ -37,6 +38,7 @@ from datetime import date
 from app import approvals, config, db
 from app.agent.prompts import build_system_prompt
 from app.classifier import ClassifierResult, classify
+from app.guardrails import BLOCK_REPLY, check_input, redact_pii
 from app.llm import LLM_ERRORS, Provider, Usage, get_provider
 from app.tools import AGENT_TOOL_NAMES, ToolContext, agent_tool_definitions, dispatch
 
@@ -91,7 +93,7 @@ class TurnResult:
     steps: list[Step] = field(default_factory=list)
     classification: ClassifierResult | None = None
     pending_action: dict | None = None   # set when the UI should show Approve/Decline
-    stop_reason: str = "done"            # done | max_steps | llm_error | length
+    stop_reason: str = "done"            # done | max_steps | llm_error | length | blocked
     usage: Usage = field(default_factory=Usage)
 
     def to_dict(self) -> dict:
@@ -150,7 +152,16 @@ class Agent:
     def run_turn(self, session: Session, text: str) -> TurnResult:
         """Handle one customer message: classify it, then run the agent loop."""
         session.turn += 1
-        self._trace(session, "user_message", {"text": text})
+        self._trace(session, "user_message", {"text": redact_pii(text)})
+
+        guard = check_input(text)
+        if guard.blocked:
+            # Refuse without calling the LLM, and keep the raw attempt OUT of the
+            # conversation so it can't influence later turns.
+            self._trace(session, "guardrail_block", {"reason": guard.reason})
+            session.messages += [{"role": "user", "content": "[message blocked by input guardrail]"},
+                                 {"role": "assistant", "content": BLOCK_REPLY}]
+            return TurnResult(reply=BLOCK_REPLY, stop_reason="blocked")
 
         label = None
         if self.use_classifier:

@@ -9,11 +9,10 @@ import json
 import pytest
 
 from app import db
-from app.agent.harness import LLM_DOWN_REPLY, MAX_STEPS_REPLY, Agent
+from app.agent.harness import LLM_DOWN_REPLY, MAX_STEPS_REPLY
 from app.approvals import ApprovalError
 from app.classifier import Classification, ClassifierResult
 from app.llm import LLMResponse, ToolCall, Usage
-from tests.conftest import TODAY
 
 
 class ScriptedLLM:
@@ -44,15 +43,6 @@ def fake_classifier(text, history=None):
     return ClassifierResult(Classification(rationale="r", sentiment="neutral",
                                            request_type="exchange", urgency="medium",
                                            confidence=0.9), Usage(50, 5, 0.1))
-
-
-@pytest.fixture
-def make_agent(conn):
-    def _make(*responses, **kw):
-        llm = ScriptedLLM(*responses)
-        kw.setdefault("use_classifier", False)
-        return Agent(conn, llm, "test-model", today_fn=lambda: TODAY, **kw), llm
-    return _make
 
 
 def propose_flow():
