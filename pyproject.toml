@@ -12,6 +12,7 @@ dependencies = [
     "pydantic>=2.7",
     "fastembed>=0.5",     # local embeddings via ONNX (no PyTorch, ~250 MB total)
     "mcp>=2.3,<3",        # Model Context Protocol server (app/mcp_server.py)
+    "langgraph>=1.0,<2",  # graph version of the agent (app/graph.py)
 ]
 
 [project.optional-dependencies]
