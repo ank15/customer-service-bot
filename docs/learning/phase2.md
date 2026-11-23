@@ -150,3 +150,68 @@ Files: `rag/knowledge.py` (heading chunks + hybrid, the step-4 winner), the `sea
 - **k13:** judge noise. It flagged an offer of a ticket, which the judge prompt says to ignore. The judge is the smaller free model.
 
 **Cost signal for step 6:** about 3,800 input tokens per *single question*, and most of that is the fixed system prompt plus 8 tool schemas, not the retrieved passages (about 180 tokens). That's what context engineering will shrink.
+
+## Step 6: Context engineering, measured
+Files: `evals/context_budget.py` (measurement), `tool_content` and `clear_old_tool_results` in `app/agent/harness.py`, and the tightened `app/agent/prompts.py`.
+
+**Context engineering** means deciding what goes into the model's context window on each call: what to include, in what form, and what to drop. It's about cost and latency, and also about quality: less noise means fewer mix-ups.
+
+### Measure first
+`python -m evals.context_budget --provider groq`
+
+**A. Ablation:** send the same tiny request with and without each part, and read the exact token count from the API.
+
+| Part (paid on EVERY LLM call) | Before | After |
+|---|---|---|
+| System prompt | 676 tokens (2,997 chars) | **521** (2,243 chars) |
+| 7 tool schemas | 554 | 554 |
+| **Fixed overhead** | **1,230** | **1,075** |
+
+The biggest schema is `escalate_to_human` (108 tokens, because of its enum of reasons).
+
+**B. Growth:** a scripted 4-turn conversation (size question → order lookup → exchange → return deadline) through the real agent. Each LLM call resends the whole conversation:
+```
+input per turn ≈ (fixed overhead + history so far) × LLM calls in that turn
+```
+Before: 8 calls, the request size grew from 6.5K to 12.3K chars, **73,951 chars sent in total**. The biggest part of the final context after the system prompt was **old knowledge-base passages (2,367 chars)**: answered in turn 1, still resent on every later call.
+
+### Three changes
+1. **Clear old knowledge-base results.** Before each new user message, earlier `search_knowledge_base` results are replaced with a one-line note ("removed to save context; search again if needed"). The bot's own answer already summarises them.
+   - *Only* KB results are cleared. `get_order` and `search_products` results hold ids (`order_item_id`, `variant_id`) that later turns may need. Clearing those would just make the model call the tools again, which costs more than it saves.
+   - **Trade-off:** editing old messages changes the prompt *prefix*, which defeats prefix caching (Ollama's KV cache, cloud prompt caches) for everything after the edit. Groq didn't report cached tokens for this model, so we can't measure that here.
+2. **Compact tool-result JSON:** `separators=(",", ":")` and `ensure_ascii=False` ("–" stays 1 character instead of the 6-character `–`).
+3. **Tighter system prompt:** the same 7 rules and policy, in 25% fewer characters.
+
+After: the same conversation sent **about 62,000 chars over 8 calls (−16%)**. With clearing turned off (`--keep-tool-results`), it was 78,794 chars over 9 calls. The savings grow with conversation length, because every cleared passage would otherwise be resent on every later call.
+
+### Measurement lessons
+- **Reported token counts are noisy.** An identical request reported 2,589 tokens three times and 1,309 once (almost exactly 2×), only on responses with tool calls. That's likely a retry on the provider's side being added in, but I can't confirm it. So compare **characters sent** (deterministic, and what we control) and use API tokens for the clean ablation only.
+- **A "regression" that wasn't.** After the changes, turn 4 ("how long do I have to send the old one back?") once answered "30 days" instead of 14. Retesting showed it wasn't caused by the changes:
+  - The original version was also wrong: 3 of 5 runs.
+  - Retrieval was fine: the 14-day passage ranked #1 for every phrasing.
+  - The model confused two deadlines: 30 days to *request* an exchange and 14 days to *send the item back*.
+- **Fix the source document.** One sentence added to the "Time limit" section ("This is the deadline to *request* an exchange… a separate 14 days to send the original item back") fixed most runs. In real RAG systems, unclear documents are a common cause of wrong answers.
+- **That fix moved the retrieval eval:** now 2 passages answer r08, so labels can list alternative phrases. The fixed/hybrid R@3 also jumped from 0.89 to 0.95 because the edit shifted the windows. With 37 questions, rankings between configurations are fragile.
+
+### Quality gates after the changes
+Every cut is re-tested with the evals from earlier steps:
+
+| Eval | Before step 6 | After step 6 |
+|---|---|---|
+| Agent eval: task success / safety | 15/15, 100% | **15/15, 100%** |
+| Agent eval: judge (help / policy / tone) | 4.6 / 4.8 / 4.93 | 4.8 / 5.0 / 5.0 |
+| Agent eval: input tokens | ~104K | ~102K (short chats: only the prompt cut applies) |
+| RAG eval: correct / traps abstained | 10/11, 4/4 | 10/11, 4/4 |
+| RAG eval: input tokens / time | 57K / 154 s | **38K / 85 s (−33%)** |
+
+**The RAG eval caught a real regression from the shorter prompt.**
+- For "What's the warranty on the wool coat?" the bot said *"Our store doesn't provide a separate warranty"*. That's invented, and it happened in 4 of 4 runs. The old prompt had said "isn't covered" in 3 of 3 runs.
+- **Cause:** the shortened rule lost "say you **don't know**". The model then treated *not found in the passages* as *the store doesn't offer it*.
+- **Fix:** an explicit rule: "Missing from the passages does NOT mean the store doesn't offer it." Spot-checked: correct in 3 of 3 runs.
+- The regex grader passed that reply (it also offered a specialist). **Only the LLM judge caught it.** Deterministic and LLM graders complement each other.
+
+**Lesson:** shortening a prompt is a behaviour change, not just a cost change. A rule's exact wording matters, so re-run the evals after every cut.
+
+**Rate limits are part of the engineering.** The final re-run hit Groq's free **200K tokens/day** limit, and every call failed with a 429. That revealed one more grader bug: the bot's fallback reply ("…ask for a human specialist") passed the "abstained" check. Errored runs are now excluded and reported, not graded.
+
+**Pending:** a full re-run of both evals with the final prompt wording, once the daily quota resets.

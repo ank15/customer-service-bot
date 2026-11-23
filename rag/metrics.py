@@ -22,7 +22,10 @@ def _norm(text: str) -> str:
 
 
 def matches(chunk: Chunk, label: dict) -> bool:
-    return chunk.doc == label["doc"] and _norm(label["phrase"]) in _norm(chunk.text)
+    """label["phrase"] is a string, or a list of strings when several passages in the
+    doc answer the question equally well (any one of them counts)."""
+    phrases = label["phrase"] if isinstance(label["phrase"], list) else [label["phrase"]]
+    return chunk.doc == label["doc"] and any(_norm(p) in _norm(chunk.text) for p in phrases)
 
 
 def recall_at_k(retrieved: list[Chunk], labels: list[dict], k: int) -> float:

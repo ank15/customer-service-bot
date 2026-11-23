@@ -8,7 +8,7 @@ Exchanges are open to any customer with a delivered order. You need to be logged
 
 ## Time limit
 
-You can request an exchange within 30 days of the delivery date. Day 30 itself still counts. After 30 days, the item can no longer be exchanged, even if it has never been worn.
+You can request an exchange within 30 days of the delivery date. Day 30 itself still counts. After 30 days, the item can no longer be exchanged, even if it has never been worn. This is the deadline to *request* an exchange. Once an exchange is approved, you have a separate 14 days to send the original item back (see "How an exchange works").
 
 ## What can be exchanged
 

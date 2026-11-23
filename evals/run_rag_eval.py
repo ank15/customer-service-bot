@@ -144,6 +144,13 @@ def main() -> None:
         agent_model = agent.model
         result = agent.run_turn(agent.new_session("C001"), case["question"])
         total += result.usage
+        if result.stop_reason != "done":
+            # LLM failed (e.g. rate limit). Its fallback reply mentions a specialist, which
+            # would wrongly pass the "abstained" check, so errored runs are not graded.
+            rows.append({"id": case["id"], "question": case["question"],
+                         "answerable": case["answerable"], "error": result.stop_reason})
+            print(f"[{case['id']}] ERROR ({result.stop_reason}) - not graded")
+            continue
         g = grade(case, result)
         verdict, jerr = (judge(case["question"], result)
                          if judge and result.stop_reason == "done" else (None, None))
@@ -167,6 +174,9 @@ def main() -> None:
     trap = [r for r in rows if not r["answerable"]]
     print(f"\nagent {agent_model} on {args.provider}, {time.perf_counter() - started:.0f}s, "
           f"{total.input_tokens} in / {total.output_tokens} out tokens")
+    errors = sum(1 for r in rows if r.get("error"))
+    if errors:
+        print(f"WARNING: {errors} case(s) errored and are excluded from the rates below")
     print(f"used_kb {rate(rows, 'used_kb')} | answerable: correct {rate(ans, 'correct')}, "
           f"cited {rate(ans, 'cited')} | traps: abstained {rate(trap, 'abstained')} | "
           f"grounded {rate(rows, 'grounded')}")

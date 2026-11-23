@@ -66,6 +66,12 @@ def test_matches_needs_doc_and_phrase_ignoring_case_and_whitespace():
     assert not matches(ch(0, "half a size", doc="x"), LABELS[0])
 
 
+def test_label_with_alternative_phrases_matches_either():
+    lab = {"doc": "d", "phrase": ["within 14 days", "14 days to send"]}
+    assert matches(ch(0, "you have 14 days to send it"), lab)
+    assert not matches(ch(0, "within 30 days"), lab)
+
+
 def test_recall_and_reciprocal_rank():
     got = [ch(0, "nothing"), ch(1, "half a size small"), ch(2, "wider toe box", doc="e")]
     assert recall_at_k(got, LABELS, 1) == 0
@@ -92,4 +98,6 @@ def test_every_label_is_findable_in_every_chunking(strategy):
     chunks = chunk_corpus(strategy)
     for q in QUESTIONS:
         for lab in q["relevant"]:
-            assert any(matches(c, lab) for c in chunks), (strategy, q["id"], lab)
+            phrases = lab["phrase"] if isinstance(lab["phrase"], list) else [lab["phrase"]]
+            for phrase in phrases:      # EVERY alternative must exist, or it's a typo
+                assert any(matches(c, lab | {"phrase": phrase}) for c in chunks), (strategy, q["id"], phrase)

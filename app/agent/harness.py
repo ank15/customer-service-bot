@@ -16,7 +16,9 @@ safe and observable in production:
 - tool errors returned to the model as data so it can recover,
 - graceful degradation when the LLM is down,
 - token and latency accounting, plus a trace row for every event,
-- the human-approval step, run by code instead of the model.
+- the human-approval step, run by code instead of the model,
+- context engineering: compact tool results, and old knowledge-base passages are
+  cleared from history once answered (they'd otherwise be resent on every call).
 
 In Phase 4 we rebuild this with LangGraph and compare.
 """
@@ -42,6 +44,19 @@ log = logging.getLogger(__name__)
 
 LLM_DOWN_REPLY = ("Sorry, I'm having technical trouble right now. Please try again in a "
                   "minute, or ask for a human specialist.")
+# Results of these tools are cleared from history after the turn that used them. The
+# answer the bot gave already summarises them. Order/product results are KEPT: they
+# hold ids (order_item_id, variant_id) the model may need in later turns.
+CLEARABLE_TOOLS = frozenset({"search_knowledge_base"})
+CLEARED_NOTE = '{"cleared":"Earlier search result removed to save context. Search again if needed."}'
+
+
+def tool_content(is_error: bool, result: dict) -> str:
+    """Compact JSON: no spaces after separators, and real characters instead of
+    escapes ("–" is 1 char, "\\u2013" is 6). Same information, fewer tokens."""
+    return json.dumps({"is_error": is_error, **result}, separators=(",", ":"), ensure_ascii=False)
+
+
 MAX_STEPS_REPLY = ("Sorry, I couldn't finish that. Let me get a human specialist to help "
                    "you. Could you tell me a bit more in the meantime?")
 
@@ -90,11 +105,25 @@ class TurnResult:
         }
 
 
+def clear_old_tool_results(messages: list[dict]) -> int:
+    """Replace earlier turns' knowledge-base results with a short note. Called before a
+    new user message, so every tool result present belongs to a previous turn.
+    Trade-off: editing old messages changes the prompt prefix, which defeats prefix
+    caching (Ollama's KV cache, cloud prompt caches) for the part after the edit."""
+    cleared = 0
+    for m in messages:
+        if m["role"] == "tool" and m.get("name") in CLEARABLE_TOOLS and m["content"] != CLEARED_NOTE:
+            m["content"] = CLEARED_NOTE
+            cleared += 1
+    return cleared
+
+
 class Agent:
     def __init__(self, conn: sqlite3.Connection, provider: Provider | None = None,
                  model: str | None = None, *, max_steps: int = 8, max_tokens: int = 2048,
                  use_classifier: bool = True, classify_fn: Callable = classify,
-                 today_fn: Callable[[], date] = config.today, knowledge=None):
+                 today_fn: Callable[[], date] = config.today, knowledge=None,
+                 clear_old_results: bool = True):
         self.conn = conn
         self.provider = provider or get_provider()
         self.model = model or config.model_for("agent", self.provider.name)
@@ -104,6 +133,7 @@ class Agent:
         self.classify_fn = classify_fn
         self.today_fn = today_fn
         self.knowledge = knowledge          # None -> default KnowledgeBase, loaded on first use
+        self.clear_old_results = clear_old_results
         self.tools = agent_tool_definitions()
 
     # ------------------------------------------------------------ public API
@@ -129,6 +159,8 @@ class Agent:
             label = self.classify_fn(text, history=history)
             self._trace(session, "classification", label.to_dict())
 
+        if self.clear_old_results:
+            clear_old_tool_results(session.messages)
         session.messages.append({"role": "user", "content": text})
         if label and label.error is None:
             # Context engineering: hand the classifier's read to the agent as a hint.
@@ -169,7 +201,7 @@ class Agent:
                  "function": {"name": "execute_exchange", "arguments": json.dumps(args)}}]})
             session.messages.append({"role": "tool", "tool_call_id": call_id,
                                      "name": "execute_exchange",
-                                     "content": json.dumps({"is_error": is_error, **result})})
+                                     "content": tool_content(is_error, result)})
         else:
             session.messages.append({"role": "system", "content": (
                 "[store system] The customer pressed DECLINE. Nothing was changed. "
@@ -227,7 +259,7 @@ class Agent:
                     out.pending_action = result
                 session.messages.append({
                     "role": "tool", "tool_call_id": call.id, "name": call.name,
-                    "content": json.dumps({"is_error": is_error, **result}),
+                    "content": tool_content(is_error, result),
                 })
 
         # Ran out of steps: stop instead of looping forever.

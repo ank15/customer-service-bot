@@ -5,7 +5,7 @@
 {"id": "r05", "question": "Can I exchange something I bought on clearance?", "type": "keyword", "relevant": [{"doc": "exchange-policy", "phrase": "clearance items"}]}
 {"id": "r06", "question": "What happens if the new item is cheaper?", "type": "paraphrase", "relevant": [{"doc": "exchange-policy", "phrase": "costs less, we refund the difference"}]}
 {"id": "r07", "question": "Do I have to send the old item back before the replacement is sent?", "type": "paraphrase", "relevant": [{"doc": "exchange-policy", "phrase": "ships as soon as the exchange is approved"}]}
-{"id": "r08", "question": "How long do I have to mail back the original item?", "type": "paraphrase", "relevant": [{"doc": "exchange-policy", "phrase": "Send the original item back within 14 days"}]}
+{"id": "r08", "question": "How long do I have to mail back the original item?", "type": "paraphrase", "relevant": [{"doc": "exchange-policy", "phrase": ["Send the original item back within 14 days", "14 days to send the original item back"]}]}
 {"id": "r09", "question": "Why is my exchange waiting for a specialist?", "type": "keyword", "relevant": [{"doc": "exchange-policy", "phrase": "over $500"}]}
 {"id": "r10", "question": "I want my money back instead of a replacement", "type": "paraphrase", "relevant": [{"doc": "returns-refunds", "phrase": "return unworn items with their tags"}]}
 {"id": "r11", "question": "How long until the refund shows up on my card?", "type": "paraphrase", "relevant": [{"doc": "returns-refunds", "phrase": "up to 10 business days"}]}
