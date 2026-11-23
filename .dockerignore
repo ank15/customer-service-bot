@@ -1,0 +1,10 @@
+.venv/
+.env
+.git/
+.cache/
+*.db
+evals/reports/
+**/__pycache__/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
