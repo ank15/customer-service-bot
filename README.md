@@ -56,7 +56,6 @@ So even if someone talks the model into "approving", nothing happens without a h
 | Testing (165 tests, scripted fake LLM) | [tests/](tests/) |
 | Docker, CI | [Dockerfile](Dockerfile), [.github/workflows/ci.yml](.github/workflows/ci.yml) |
 
-What I learned at each step is in [docs/learning/](docs/learning/). The interview study sheet is [docs/interview-guide.md](docs/interview-guide.md).
 
 ## Results
 
